@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-slate-850: #1e293b;
+    --color-slate-900: #0f172a;
+    --color-slate-950: #020617;
+
+    --color-calm-base: #f0f9ff;
+    --color-calm-soft: #e0f2fe;
+    --color-calm-surface: #ffffff;
+
+    --color-earth-warm: #faf3e2;
+    --color-earth-sand: #fdfbf7;
+    --color-earth-terracotta: #e8755c;
+    --color-earth-moss: #86a873;
+
+    --color-accent-indigo: #6366f1;
+    --color-accent-coral: #fb923c;
+    --color-accent-green: #4ade80;
+
+    --radius-xl: 1rem;
+    --radius-2xl: 1.5rem;
+    --radius-3xl: 2rem;
+
+    --shadow-soft: 0 4px 20px -4px rgba(0, 0, 0, 0.06);
+    --shadow-soft-lg: 0 8px 32px -6px rgba(0, 0, 0, 0.08);
+    --shadow-gentle: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
+
+    --transition-smooth: all 400ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-gentle: all 600ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-calm-surface text-slate-900 antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+    line-height: 1.75;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  #root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    line-height: 1.8;
+  }
+
+  ::selection {
+    @apply bg-accent-indigo/20 text-slate-900;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent-indigo ring-offset-2 ring-offset-calm-surface;
+  }
+
+  /* Respect reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-medium text-sm transition-all duration-300 focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-primary {
+    @apply btn bg-slate-900 text-white hover:bg-slate-850 focus-visible:ring-slate-900 shadow-soft;
+  }
+
+  .btn-secondary {
+    @apply btn bg-calm-soft text-slate-900 hover:bg-calm-base focus-visible:ring-calm-soft border border-calm-soft;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent text-slate-600 hover:bg-slate-100 focus-visible:ring-slate-200;
+  }
+
+  .btn-danger {
+    @apply btn bg-coral/10 text-coral hover:bg-coral/20 focus-visible:ring-coral;
+  }
+
+  .card {
+    @apply bg-white rounded-3xl border border-slate-100 shadow-soft p-6 transition-all duration-300;
+  }
+
+  .input {
+    @apply block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-indigo focus:border-transparent transition-all duration-200;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-slate-700 mb-1.5;
+  }
+
+  .h1 {
+    @apply text-3xl md:text-5xl font-semibold text-slate-900 tracking-tight;
+  }
+
+  .h2 {
+    @apply text-2xl md:text-3xl font-semibold text-slate-900 tracking-tight;
+  }
+
+  .h3 {
+    @apply text-xl md:text-2xl font-semibold text-slate-800;
+  }
+
+  .body-lg {
+    @apply text-lg text-slate-700 leading-relaxed;
+  }
+
+  .body {
+    @apply text-base text-slate-700 leading-relaxed;
+  }
+
+  .caption {
+    @apply text-xs text-slate-500 uppercase tracking-wider font-medium;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .glass {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+  }
+
+  .ambient-indigo {
+    background: radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 60%);
+  }
+
+  .ambient-terracotta {
+    background: radial-gradient(circle at 50% 50%, rgba(232, 117, 92, 0.06) 0%, transparent 60%);
+  }
+
+  .ambient-moss {
+    background: radial-gradient(circle at 50% 50%, rgba(134, 168, 115, 0.06) 0%, transparent 60%);
+  }
+}
