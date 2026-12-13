@@ -1,84 +1,92 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,jsx,ts,tsx}",
-  ],
+  darkMode: "class",
+  content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       colors: {
-        slate: {
-          850: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
+        border: "hsl(var(--border))",
+        input: "hsl(var(--input))",
+        ring: "hsl(var(--ring))",
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
+        primary: {
+          DEFAULT: "hsl(var(--primary))",
+          foreground: "hsl(var(--primary-foreground))",
         },
-        calm: {
-          base: '#f0f9ff',
-          soft: '#e0f2fe',
-          surface: '#ffffff',
+        secondary: {
+          DEFAULT: "hsl(var(--secondary))",
+          foreground: "hsl(var(--secondary-foreground))",
         },
-        earth: {
-          warm: '#faf3e2',
-          sand: '#fdfbf7',
-          terracotta: '#e8755c',
-          moss: '#86a873',
+        destructive: {
+          DEFAULT: "hsl(var(--destructive))",
+          foreground: "hsl(var(--destructive-foreground))",
+        },
+        muted: {
+          DEFAULT: "hsl(var(--muted))",
+          foreground: "hsl(var(--muted-foreground))",
         },
         accent: {
-          indigo: '#6366f1',
-          coral: '#fb923c',
-          green: '#4ade80',
+          DEFAULT: "hsl(var(--accent))",
+          foreground: "hsl(var(--accent-foreground))",
         },
+        popover: {
+          DEFAULT: "hsl(var(--popover))",
+          foreground: "hsl(var(--popover-foreground))",
+        },
+        card: {
+          DEFAULT: "hsl(var(--card))",
+          foreground: "hsl(var(--card-foreground))",
+        },
+        ink: "hsl(var(--ink))",
+        soft: "hsl(var(--ink-soft))",
+        line: "hsl(var(--line))",
+        lamp: "hsl(var(--lamp))",
+        dusk: "hsl(var(--dusk))",
       },
       fontFamily: {
-        serif: ['"Playfair Display"', 'Georgia', 'serif'],
-        sans: ['"Inter"', 'system-ui', 'sans-serif'],
+        serif: ['"Instrument Serif"', "Iowan Old Style", "Georgia", "serif"],
+        sans: ['"Instrument Sans"', "system-ui", "-apple-system", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
       },
       fontSize: {
-        'xs': ['0.75rem', { lineHeight: '1.5' }],
-        'sm': ['0.875rem', { lineHeight: '1.6' }],
-        'base': ['1rem', { lineHeight: '1.75' }],
-        'lg': ['1.125rem', { lineHeight: '1.8' }],
-        'xl': ['1.25rem', { lineHeight: '1.85' }],
-        '2xl': ['1.5rem', { lineHeight: '2' }],
-        '3xl': ['1.875rem', { lineHeight: '2.25' }],
+        "2xs": ["0.6875rem", { lineHeight: "1.45" }],
+        xs: ["0.75rem", { lineHeight: "1.5" }],
+        sm: ["0.8125rem", { lineHeight: "1.6" }],
+        base: ["0.9375rem", { lineHeight: "1.72" }],
+        lg: ["1.0625rem", { lineHeight: "1.7" }],
+        xl: ["1.25rem", { lineHeight: "1.5" }],
+        "2xl": ["1.5rem", { lineHeight: "1.3" }],
+        "3xl": ["1.875rem", { lineHeight: "1.2" }],
+        "4xl": ["2.5rem", { lineHeight: "1.1" }],
+        "5xl": ["3.25rem", { lineHeight: "1.05" }],
       },
       spacing: {
-        '18': '4.5rem',
-        '22': '5.5rem',
-      },
-      animation: {
-        'fade-in': 'fadeIn 400ms ease-out forwards',
-        'slide-up': 'slideUp 500ms ease-out forwards',
-        'breathing': 'breathing 6s ease-in-out infinite',
-        'pulse-soft': 'pulseSoft 4s ease-in-out infinite',
-      },
-      keyframes: {
-        fadeIn: {
-          '0%': { opacity: '0', transform: 'translateY(8px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        slideUp: {
-          '0%': { opacity: '0', transform: 'translateY(20px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        breathing: {
-          '0%, 100%': { transform: 'scale(1)', opacity: '0.6' },
-          '50%': { transform: 'scale(1.05)', opacity: '0.9' },
-        },
-        pulseSoft: {
-          '0%, 100%': { opacity: '1' },
-          '50%': { opacity: '0.5' },
-        },
+        18: "4.5rem",
+        22: "5.5rem",
+        30: "7.5rem",
       },
       borderRadius: {
-        'xl': '1rem',
-        '2xl': '1.5rem',
-        '3xl': '2rem',
+        sm: "calc(var(--radius) - 6px)",
+        md: "calc(var(--radius) - 3px)",
+        lg: "var(--radius)",
+        xl: "calc(var(--radius) + 4px)",
+        "2xl": "calc(var(--radius) + 10px)",
+        "3xl": "calc(var(--radius) + 18px)",
+      },
+      maxWidth: {
+        chat: "46rem",
       },
       boxShadow: {
-        'soft': '0 4px 20px -4px rgba(0, 0, 0, 0.06)',
-        'soft-lg': '0 8px 32px -6px rgba(0, 0, 0, 0.08)',
-        'gentle': '0 2px 8px -2px rgba(0, 0, 0, 0.04)',
+        soft: "0 1px 2px hsl(var(--ink) / 0.04), 0 12px 32px -16px hsl(var(--ink) / 0.18)",
+        lift: "0 2px 4px hsl(var(--ink) / 0.04), 0 24px 48px -24px hsl(var(--ink) / 0.28)",
+        inset: "inset 0 1px 0 hsl(0 0% 100% / 0.06)",
+      },
+      transitionTimingFunction: {
+        out: "cubic-bezier(0.22, 1, 0.36, 1)",
       },
     },
   },

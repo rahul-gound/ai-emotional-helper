@@ -1,31 +1,58 @@
 const API_BASE = import.meta.env.VITE_API_BASE || ''
 
-export async function sendChatMessage({
-  messages,
-  mood,
-  personalityAxis,
-  pacing,
-}: {
-  messages: Array<{ role: string; content: string }>
+export interface ChatRequest {
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>
   mood?: string | null
-  personalityAxis?: string
   pacing?: string
-}) {
-  const res = await fetch(`${API_BASE}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, mood, personalityAxis, pacing }),
-  })
+  messageLength?: string
+  crisis?: boolean
+  severe?: boolean
+}
 
-  if (!res.ok) {
-    throw new Error(`Chat API error: ${res.status}`)
+export class ChatError extends Error {
+  constructor(message: string, readonly kind: 'offline' | 'server' | 'empty') {
+    super(message)
+    this.name = 'ChatError'
   }
+}
 
-  const data = await res.json()
-  return data.reply
+export async function sendChatMessage(payload: ChatRequest): Promise<string> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 45000)
+
+  try {
+    const res = await fetch(`${API_BASE}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+
+    const type = res.headers.get('content-type') || ''
+    if (!res.ok || !type.includes('application/json')) {
+      throw new ChatError('There is no server answer right now.', 'server')
+    }
+
+    const data = await res.json()
+    const reply = typeof data.reply === 'string' ? data.reply.trim() : ''
+    if (!reply) throw new ChatError('The reply came back empty.', 'empty')
+    return reply
+  } catch (error) {
+    if (error instanceof ChatError) throw error
+    if ((error as Error)?.name === 'AbortError') {
+      throw new ChatError('Kai took too long to answer.', 'offline')
+    }
+    throw new ChatError('Kai cannot reach the server.', 'offline')
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function checkHealth() {
-  const res = await fetch(`${API_BASE}/api/health`)
-  return res.ok
+  try {
+    const res = await fetch(`${API_BASE}/api/health`)
+    return res.ok
+  } catch {
+    return false
+  }
 }

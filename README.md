@@ -1,133 +1,125 @@
-# Kai — AI Emotional Helper UI
+# Kai — a quiet room for your head
 
-A psychologically-aware, calming emotional support interface built with React, Tailwind CSS, Framer Motion, and deployed on **Cloudflare Pages + Functions**.
+Kai is a calm AI companion for students. It listens, holds space, and stays steady when a day gets
+heavy. It is **not** a therapist or a crisis service. It is built to help someone get through the
+next ten minutes and toward a real person when that is needed.
 
-## Architecture (Cloudflare)
+Built with React, Tailwind CSS, Framer Motion and Zustand. Deployed on **Cloudflare Pages +
+Functions**, with Groq as the model provider.
+
+## What is in the new interface
+
+- **Chat history rail** — sessions grouped by day, search, rename, export as Markdown, delete.
+  Every chat is stored on the device (localStorage) and can be cleared in settings.
+- **Night garden visual system** — deep spruce, warm ink and a slow aurora field that shifts with
+  the selected mood. A paper (daylight) theme is included.
+- **Living conversation** — messages rise in, Kai's replies type in, the presence mark breathes,
+  and the composer grows with the thought.
+- **Mood check-in** — optional, seven feelings, never mandatory. Mood changes the ambient light
+  and is sent to the model as a tone hint only.
+- **Breathing space** — a 4-7-8 guide with a pause, reset and reduced-motion fallback.
+- **Safety card** — direct crisis language shows 988, Samaritans, findahelpline.com and emergency
+  guidance, plus a quiet "I’m safe for now" dismiss.
+- **Preferences** — pace, reply length, reading size, motion, theme, local history clearing.
+- **Focus mode** — hides the rail and older notes so only the last few messages remain.
+
+## Design system
+
+| Role | Value |
+| --- | --- |
+| Night background | deep spruce `hsl(162 24% 6%)` |
+| Paper background | pale sage `hsl(78 22% 95%)` |
+| Ink | warm off-white / near-black green |
+| Accent | moss `hsl(143 28% 74%)` night, `hsl(148 26% 30%)` paper |
+| Warm alert | amber `hsl(33 58% 68%)` |
+| Display | Instrument Serif (roman + italic) |
+| Body / UI | Instrument Sans |
+| Mono meta | IBM Plex Mono |
+
+Motion is slow and physical: drifting light (42–64s), spring rises (450ms), a breathing mark
+(7s). Everything stops under `prefers-reduced-motion` and the in-app **Reduce motion** setting.
+
+## Project structure
 
 ```
-ui/                          # Cloudflare Pages project
+ai-emotional-helper/
 ├── functions/
-│   ├── chat.js              # Pages Function: POST /api/chat (Groq proxy)
-│   └── health.js            # Pages Function: GET /api/health
+│   ├── chat.js                  # Groq proxy + companion system prompt + crisis backstop
+│   └── health.js
+├── docs/
+│   └── emotional-companion.md   # How Kai should listen, and the suicide-safety protocol
 ├── src/
-│   ├── App.jsx              # Root layout: header, chat, input, preferences
-│   ├── main.jsx             # React entry point
-│   ├── index.css            # Design system: Tailwind base/components/utilities
-│   ├── store/useAppStore.ts # Zustand state: messages, mood, preferences, rapport
-│   ├── hooks/useEmotionTheme.ts  # Mood → ambient color/theme mapping
-│   ├── services/api.ts      # HTTP client for /api/chat
-│   └── components/
-│       ├── ChatContainer.jsx # Message list + AI response orchestration
-│       ├── MessageBubble.jsx  # Individual chat message (user/assistant)
-│       ├── MessageInput.jsx   # Message composition + send
-│       ├── MoodSelector.jsx   # Mood check-in (7 options, optional)
-│       ├── BreathingGuide.jsx # 4-7-8 guided breathing exercise
-│       └── PreferencesPanel.jsx # Pacing, message length, dark mode
-├── wrangler.toml            # Cloudflare Pages config
-├── .dev.vars                # Local dev secrets (GROQ_API_KEY)
-├── vite.config.js
-├── package.json
-└── README.md
+│   ├── App.jsx                  # Shell: field, rail, header, chat, safety card, composer
+│   ├── index.css                # Tokens, ambient field, component classes, motion
+│   ├── store/useAppStore.ts     # Sessions, messages, preferences, persistence
+│   ├── hooks/
+│   │   ├── useChat.ts           # Send / retry, crisis detection wiring
+│   │   └── useEmotionTheme.ts   # Mood → ambient palette
+│   ├── components/
+│   │   ├── BackgroundField.jsx  # Signature aurora + grain
+│   │   ├── Sidebar.jsx          # History, search, rename, delete, export
+│   │   ├── ChatHeader.jsx       # Title, mood, focus, theme, menu
+│   │   ├── ChatView.jsx         # Log, typing state, errors
+│   │   ├── EmptyState.jsx       # Time-aware greeting, mood, starters
+│   │   ├── MessageBubble.jsx    # Editorial Kai text, user capsules, typewriter
+│   │   ├── Composer.jsx         # Auto-growing input, send, breathing shortcut
+│   │   ├── MoodCheckIn.jsx
+│   │   ├── BreathingDialog.jsx
+│   │   ├── SettingsDialog.jsx
+│   │   ├── SafetyCard.jsx
+│   │   ├── Modal.jsx
+│   │   └── Brand.jsx
+│   ├── lib/safety.ts            # Crisis phrase screen + helplines
+│   └── services/api.ts          # /api/chat client
+├── tailwind.config.js
+└── wrangler.toml
 ```
-
-## Design principles
-
-- **Emotion-first, task-second**: The interface responds to the user's emotional state before optimizing for efficiency.
-- **Calm technology**: Information appears only when needed; the interface recedes when not in use.
-- **Agency preservation**: The user always controls pace, depth, and termination.
-- **Trauma-informed design**: Predictable interactions, clear exits, no dark patterns, no forced engagement.
-- **Accessibility**: WCAG 2.1 AA compliant, full keyboard navigation, `prefers-reduced-motion` support.
-
-## Color palette
-
-| Role | Hex | Usage |
-|------|-----|-------|
-| Slate dark | `#0f172a` | Primary text |
-| Calm base | `#f0f9ff` | Ambient backgrounds |
-| Calm surface | `#ffffff` | Cards, input |
-| Terracotta | `#e8755c` | Attention / difficult truths |
-| Moss green | `#86a873` | Calm / grounding |
-| Indigo | `#6366f1` | Primary actions / brand |
-| Coral | `#fb923c` | Gentle alerts |
-
-## Animations
-
-- `fade-in` — 400ms ease-out, slides up 8px
-- `slide-up` — 500ms ease-out, slides up 20px
-- `breathing` — 6s scale pulse for idle/ambient states
-- `pulse-soft` — 4s opacity pulse for streaming messages
-
-## Getting a free Groq API key
-
-Groq offers a generous free tier (14,400 requests/day on Llama-3.1-8b-instant), fast inference, and no waitlist.
-
-1. Go to https://groq.com and create a free account.
-2. Navigate to **API Keys** in the dashboard.
-3. Create a new API key.
-4. Copy the key.
 
 ## Local development
 
 ```bash
-cd /vercel/sandbox/workspace/ui
+cd ai-emotional-helper
 npm install
 
-# Copy .dev.vars and add your Groq API key
-cp .dev.vars .dev.vars.local  # or just edit .dev.vars
-# Edit .dev.vars: GROQ_API_KEY=gsk_your_key_here
-
-# Run frontend + functions together via Wrangler
+# Vite only (UI, no model):
 npm run dev
-# Opens at http://localhost:5173 with /api/chat proxied to Cloudflare Functions
+
+# UI + API (needs a Groq key in .dev.vars):
+npm run build
+npx wrangler pages dev dist
 ```
+
+Add the key to `.dev.vars`:
+
+```
+GROQ_API_KEY=gsk_your_key_here
+```
+
+Get a free key at <https://console.groq.com>. The app calls `/api/chat` on the same origin. If the
+API is not running, Kai shows a calm connection message and a retry button. It does not pretend
+to be offline.
 
 ## Deploy to Cloudflare Pages
 
 ```bash
-cd /vercel/sandbox/workspace/ui
-
-# 1. Build
 npm run build
-
-# 2. Deploy
 npm run deploy
 ```
 
-**Or connect via GitHub:**
-1. Push the `ui/` folder to a GitHub repository.
-2. In Cloudflare Dashboard → Pages → Create a project → Connect to Git.
-3. Select your repo, set:
-   - **Framework preset:** Vite
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **Root directory:** `/ui` (if repo contains more than just the UI)
-4. Add `GROQ_API_KEY` in Pages → Settings → Environment Variables (Production).
-5. Deploy on every `git push`.
+Or connect the repo in the Cloudflare dashboard:
 
-## Environment variables
+- Build command: `npm run build`
+- Output directory: `dist`
+- Environment variable: `GROQ_API_KEY`
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `GROQ_API_KEY` | Yes | Your Groq API key (set in Cloudflare Pages env vars) |
+## Safety
 
-## Free alternatives
+Kai is a supportive companion, not a clinician. The system prompt forbids diagnosis, medication
+advice, secrecy about immediate risk, methods, and dependency-building language. The client
+screens for crisis language and surfaces real helplines immediately. The full stance, language
+rules and suicide-safety protocol are in [`docs/emotional-companion.md`](docs/emotional-companion.md).
 
-| Provider | Free tier | Notes |
-|----------|-----------|-------|
-| Groq | 14,400 req/day | Fastest, recommended default |
-| Hugging Face | Limited | Open models, community inference |
-| Ollama | 100% free | Self-hosted locally, zero API cost |
+If you are in danger, call your local emergency number. In the US or Canada, call or text 988. In
+the UK, call 116 123. Anywhere else, use <https://findahelpline.com>.
 
-To swap providers, edit `functions/chat.js` — replace the Groq REST call with your preferred provider while keeping the same `/api/chat` contract (`{ messages, mood, personalityAxis, pacing }` → `{ reply }`).
-
-## Accessibility notes
-
-- All interactive elements are keyboard navigable
-- `:focus-visible` rings use indigo with slate offset
-- `prefers-reduced-motion` disables all animations
-- Color contrast meets WCAG AA for body text (4.5:1) and large text (3:1)
-- ARIA labels on all icon buttons
-
-## Data safety
-
-Kai is a supportive companion, not a therapist. The system prompt enforces ego-rules: no diagnosis, validation before intervention, autonomy preservation, and defensiveness minimization. User conversation history is stored in browser state (Zustand) and can be cleared at any time.
+Chats are stored in this browser only. There is no account and no server-side history.
