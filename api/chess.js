@@ -1,4 +1,4 @@
-import { chooseChessMoveWithClef } from '../shared/clef.js'
+import { chooseChessMoveWithClef, getChessCoachAdvice } from '../shared/clef.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -13,11 +13,21 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing board FEN' })
     }
 
-    const result = await chooseChessMoveWithClef({
-      fen,
-      mood: body.mood || 'calm',
-      env: process.env,
-    })
+    const result =
+      body?.action === 'coach'
+        ? await getChessCoachAdvice({
+            fen,
+            mood: body.mood || 'calm',
+            history: Array.isArray(body.history) ? body.history : [],
+            env: process.env,
+          })
+        : await chooseChessMoveWithClef({
+            fen,
+            mood: body.mood || 'calm',
+            difficulty: body.difficulty || 'balanced',
+            history: Array.isArray(body.history) ? body.history : [],
+            env: process.env,
+          })
 
     if (result.error) {
       return res.status(400).json({ error: result.error })

@@ -1,6 +1,15 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { fetchSyncedSessions, syncSessionAction } from '@/services/api.ts'
+import {
+  fetchCurrentUser,
+  fetchSyncedSessions,
+  logoutUser,
+  syncSessionAction,
+  type AuthUser,
+  type CanvasArtifact,
+  type MemoryItem,
+} from '@/services/api.ts'
+import { MAX_ATTACHMENTS, type ChatAttachment } from '@/lib/files.ts'
 
 export type Mood =
   | 'calm'
@@ -17,12 +26,38 @@ export type ThemeMode = 'night' | 'paper'
 export type TextSize = 'sm' | 'md' | 'lg'
 export type GameId = 'chess' | 'rps' | 'quiz'
 
+export interface PluginPreferences {
+  tokenEconomizer: boolean
+  openui: boolean
+  canvasStudio: boolean
+  presentation?: boolean
+  video?: boolean
+  image?: boolean
+  flashcards?: boolean
+  roadmap?: boolean
+  chart?: boolean
+  sandbox?: boolean
+  webSearch: boolean
+  browser: boolean
+}
+
 export interface Preferences {
   pacing: Pacing
   messageLength: MessageLength
   theme: ThemeMode
   textSize: TextSize
   reduceMotion: boolean
+  plugins: PluginPreferences
+}
+
+export interface MessageAttachmentMeta {
+  id: string
+  name: string
+  kind: 'image' | 'text'
+  mimeType: string
+  size: number
+  dataUrl?: string
+  pageCount?: number
 }
 
 export interface Message {
@@ -35,6 +70,23 @@ export interface Message {
   options?: string[]
   inviteGame?: GameId
   inviteBreathing?: boolean
+  attachments?: MessageAttachmentMeta[]
+  artifact?: CanvasArtifact | null
+  openui?: { root: unknown } | null
+  thinking?: string
+  streaming?: boolean
+  streamStage?: 'thinking' | 'writing' | 'canvas'
+  streamed?: boolean
+  offlineFallback?: boolean
+  partialResumable?: boolean
+  offerDiff?: boolean
+  previousArtifactId?: string
+  routedBy?: {
+    provider: string
+    model: string
+    taskClass?: string
+    fallbackUsed?: boolean
+  }
 }
 
 export interface ChatSession {
@@ -55,15 +107,26 @@ export interface GameStats {
 
 export interface AppState {
   deviceId: string
+  user: AuthUser | null
+  authChecked: boolean
+  authOpen: boolean
+  authMode: 'login' | 'signup'
   sessions: ChatSession[]
   activeId: string | null
   prefs: Preferences
   gameStats: GameStats
+  memories: MemoryItem[]
   draft: string
+  pendingAttachments: ChatAttachment[]
   typingFor: string | null
   isBreathing: boolean
   gamesOpen: boolean
   activeGame: GameId
+  canvasOpen: boolean
+  activeCanvasId: string | null
+  canvasExpanded: boolean
+  canvasDiffOpen: boolean
+  canvasDiffLeftId: string | null
   isFocusMode: boolean
   settingsOpen: boolean
   sidebarOpen: boolean
@@ -75,22 +138,38 @@ export interface AppState {
   renameSession: (id: string, title: string) => void
   addMessage: (sessionId: string, message: Omit<Message, 'id' | 'at'> & { at?: number }) => string
   updateMessage: (sessionId: string, messageId: string, patch: Partial<Message>) => void
+  updateArtifact: (sessionId: string, artifactId: string, artifact: Partial<CanvasArtifact>) => void
   setMood: (mood: Mood | null) => void
   setMoodFor: (sessionId: string, mood: Mood | null) => void
   setDraft: (draft: string) => void
+  addPendingAttachments: (items: ChatAttachment[]) => void
+  removePendingAttachment: (id: string) => void
+  clearPendingAttachments: () => void
   setTypingFor: (id: string | null) => void
   setPreferences: (prefs: Partial<Preferences>) => void
   toggleFocusMode: () => void
   setBreathing: (open: boolean) => void
   setGamesOpen: (open: boolean, game?: GameId) => void
   setActiveGame: (game: GameId) => void
+  openCanvas: (artifactId?: string | null) => void
+  openCanvasDiff: (leftId: string, rightId?: string | null) => void
+  closeCanvasDiff: () => void
+  closeCanvas: () => void
+  toggleCanvasExpanded: () => void
   recordGameWin: (game: GameId) => void
   setSettingsOpen: (open: boolean) => void
   setSidebarOpen: (open: boolean) => void
+  setAuthOpen: (open: boolean, mode?: 'login' | 'signup') => void
+  setUser: (user: AuthUser | null) => void
+  setMemories: (memories: MemoryItem[]) => void
+  deleteMemory: (memoryId: string) => void
+  clearMemories: () => void
+  logout: () => Promise<void>
   acknowledgeSafety: () => void
   setError: (message: string | null) => void
   clearHistory: () => void
-  hydrateFromServer: () => Promise<void>
+  hydrateFromServer: (replace?: boolean) => Promise<void>
+  initAuthAndSync: () => Promise<void>
 }
 
 export const DEFAULT_TITLE = 'New conversation'
@@ -98,9 +177,23 @@ export const DEFAULT_TITLE = 'New conversation'
 const defaultPreferences: Preferences = {
   pacing: 'normal',
   messageLength: 'balanced',
-  theme: 'night',
+  theme: 'paper',
   textSize: 'md',
   reduceMotion: false,
+  plugins: {
+    tokenEconomizer: true,
+    openui: true,
+    canvasStudio: true,
+    presentation: true,
+    video: true,
+    image: true,
+    flashcards: true,
+    roadmap: true,
+    chart: true,
+    sandbox: true,
+    webSearch: true,
+    browser: true,
+  },
 }
 
 const STORAGE_KEY = 'ocita-chat-v2'
@@ -148,15 +241,26 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       deviceId: uid(),
+      user: null,
+      authChecked: false,
+      authOpen: false,
+      authMode: 'login',
       sessions: [],
       activeId: null,
       prefs: defaultPreferences,
       gameStats: { chessWins: 0, rpsWins: 0, quizWins: 0 },
+      memories: [],
       draft: '',
+      pendingAttachments: [],
       typingFor: null,
       isBreathing: false,
       gamesOpen: false,
       activeGame: 'chess',
+      canvasOpen: false,
+      activeCanvasId: null,
+      canvasExpanded: false,
+      canvasDiffOpen: false,
+      canvasDiffLeftId: null,
       isFocusMode: false,
       settingsOpen: false,
       sidebarOpen: false,
@@ -175,6 +279,9 @@ export const useAppStore = create<AppState>()(
           ],
           activeId: fresh.id,
           draft: '',
+          pendingAttachments: [],
+          canvasOpen: false,
+          activeCanvasId: null,
           isFocusMode: false,
           sidebarOpen: false,
           lastError: null,
@@ -183,7 +290,15 @@ export const useAppStore = create<AppState>()(
       },
 
       selectSession: (id) =>
-        set({ activeId: id, isFocusMode: false, sidebarOpen: false, lastError: null }),
+        set({
+          activeId: id,
+          pendingAttachments: [],
+          canvasOpen: false,
+          activeCanvasId: null,
+          isFocusMode: false,
+          sidebarOpen: false,
+          lastError: null,
+        }),
 
       deleteSession: (id) => {
         const { deviceId } = get()
@@ -234,6 +349,22 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
+      updateArtifact: (sessionId, artifactId, patch) =>
+        set((state) => ({
+          sessions: state.sessions.map((s) =>
+            s.id === sessionId
+              ? {
+                  ...s,
+                  messages: s.messages.map((m) =>
+                    m.artifact?.id === artifactId
+                      ? { ...m, artifact: { ...m.artifact, ...patch } as CanvasArtifact }
+                      : m
+                  ),
+                }
+              : s
+          ),
+        })),
+
       setMood: (mood) =>
         set((state) => {
           if (!state.activeId) return {}
@@ -253,6 +384,18 @@ export const useAppStore = create<AppState>()(
 
       setDraft: (draft) => set({ draft }),
 
+      addPendingAttachments: (items) =>
+        set((state) => ({
+          pendingAttachments: [...state.pendingAttachments, ...items].slice(0, MAX_ATTACHMENTS),
+        })),
+
+      removePendingAttachment: (id) =>
+        set((state) => ({
+          pendingAttachments: state.pendingAttachments.filter((a) => a.id !== id),
+        })),
+
+      clearPendingAttachments: () => set({ pendingAttachments: [] }),
+
       setTypingFor: (id) => set({ typingFor: id }),
 
       setPreferences: (prefs) =>
@@ -270,6 +413,33 @@ export const useAppStore = create<AppState>()(
 
       setActiveGame: (game) => set({ activeGame: game }),
 
+      openCanvas: (artifactId) =>
+        set((state) => {
+          const active = state.sessions.find((s) => s.id === state.activeId)
+          const latestArtifact = [...(active?.messages ?? [])]
+            .reverse()
+            .find((m) => m.artifact)?.artifact
+          return {
+            canvasOpen: true,
+            activeCanvasId: artifactId ?? state.activeCanvasId ?? latestArtifact?.id ?? null,
+          }
+        }),
+
+      openCanvasDiff: (leftId, rightId) =>
+        set((state) => ({
+          canvasOpen: true,
+          canvasDiffOpen: true,
+          canvasExpanded: true,
+          canvasDiffLeftId: leftId,
+          activeCanvasId: rightId ?? state.activeCanvasId,
+        })),
+
+      closeCanvasDiff: () => set({ canvasDiffOpen: false }),
+
+      closeCanvas: () => set({ canvasOpen: false, canvasExpanded: false, canvasDiffOpen: false }),
+
+      toggleCanvasExpanded: () => set((state) => ({ canvasExpanded: !state.canvasExpanded })),
+
       recordGameWin: (game) => {
         const { deviceId } = get()
         set((state) => ({
@@ -285,6 +455,49 @@ export const useAppStore = create<AppState>()(
       setSettingsOpen: (open) => set({ settingsOpen: open }),
 
       setSidebarOpen: (open) => set({ sidebarOpen: open }),
+
+      setAuthOpen: (open, mode) =>
+        set((state) => ({
+          authOpen: open,
+          authMode: mode ?? state.authMode,
+        })),
+
+      setUser: (user) => set({ user }),
+
+      setMemories: (memories) => set({ memories }),
+
+      deleteMemory: (memoryId) => {
+        const { deviceId } = get()
+        set((state) => ({
+          memories: state.memories.filter((m) => m.id !== memoryId),
+        }))
+        syncSessionAction({ deviceId, action: 'delete_memory', memoryId })
+      },
+
+      clearMemories: () => {
+        const { deviceId } = get()
+        set({ memories: [] })
+        syncSessionAction({ deviceId, action: 'clear_memories' })
+      },
+
+      logout: async () => {
+        await logoutUser()
+        const fresh = makeSession()
+        set({
+          user: null,
+          sessions: [fresh],
+          activeId: fresh.id,
+          memories: [],
+          gameStats: { chessWins: 0, rpsWins: 0, quizWins: 0 },
+          draft: '',
+          pendingAttachments: [],
+          canvasOpen: false,
+          activeCanvasId: null,
+          typingFor: null,
+          isFocusMode: false,
+          lastError: null,
+        })
+      },
 
       acknowledgeSafety: () =>
         set((state) => ({
@@ -309,54 +522,121 @@ export const useAppStore = create<AppState>()(
         syncSessionAction({ deviceId, action: 'clear' })
       },
 
-      hydrateFromServer: async () => {
+      hydrateFromServer: async (replace = false) => {
         const { deviceId } = get()
         if (!deviceId) return
         const remote = await fetchSyncedSessions(deviceId)
         if (!remote) return
 
         set((state) => {
-          const localById = new Map(state.sessions.map((s) => [s.id, s]))
-          const merged = [...state.sessions]
-          for (const rs of remote.sessions || []) {
-            if (!localById.has(rs.id) && rs.messages?.length) {
-              merged.push(rs)
+          const remoteSessions = remote.sessions || []
+          let nextSessions
+          if (replace) {
+            nextSessions = remoteSessions.length ? remoteSessions : [makeSession()]
+          } else {
+            const localById = new Map(state.sessions.map((s) => [s.id, s]))
+            const merged = [...state.sessions]
+            for (const rs of remoteSessions) {
+              if (!localById.has(rs.id) && rs.messages?.length) {
+                merged.push(rs)
+              }
             }
+            merged.sort((a, b) => b.updatedAt - a.updatedAt)
+            nextSessions = merged.slice(0, 60)
           }
-          merged.sort((a, b) => b.updatedAt - a.updatedAt)
+
+          const activeValid =
+            state.activeId && nextSessions.some((s) => s.id === state.activeId)
 
           return {
-            sessions: merged.slice(0, 60),
+            sessions: nextSessions,
+            activeId: activeValid ? state.activeId : nextSessions[0]?.id ?? null,
+            memories: Array.isArray(remote.memories) ? remote.memories : state.memories,
             gameStats: remote.gameStats
               ? {
-                  chessWins: Math.max(state.gameStats.chessWins, remote.gameStats.chessWins || 0),
-                  rpsWins: Math.max(state.gameStats.rpsWins, remote.gameStats.rpsWins || 0),
-                  quizWins: Math.max(state.gameStats.quizWins, remote.gameStats.quizWins || 0),
+                  chessWins: remote.gameStats.chessWins || 0,
+                  rpsWins: remote.gameStats.rpsWins || 0,
+                  quizWins: remote.gameStats.quizWins || 0,
                 }
               : state.gameStats,
           }
         })
       },
+
+      initAuthAndSync: async () => {
+        const res = await fetchCurrentUser()
+        if (res) {
+          set({ user: res.user ?? null, authChecked: true })
+          await get().hydrateFromServer(Boolean(res.user))
+        } else {
+          set({ authChecked: true })
+          await get().hydrateFromServer(false)
+        }
+      },
     }),
     {
       name: STORAGE_KEY,
-      version: 3,
+      version: 5,
+      migrate: (persisted, version) => {
+        if (persisted && typeof persisted === 'object' && version < 5) {
+          const p = persisted as { prefs?: Partial<Preferences> }
+          return {
+            ...persisted,
+            prefs: {
+              ...(p.prefs || {}),
+              plugins: {
+                ...defaultPreferences.plugins,
+                ...(p.prefs?.plugins || {}),
+                browser: true,
+              },
+            },
+          }
+        }
+        return persisted as AppState
+      },
       partialize: (state) => ({
         deviceId: state.deviceId,
-        sessions: state.sessions.slice(0, 60),
+        sessions: state.sessions.slice(0, 60).map((s) => ({
+          ...s,
+          messages: s.messages.map((m) => {
+            const clean = {
+              ...m,
+              streaming: undefined,
+              streamStage: undefined,
+            }
+            return m.attachments?.length
+              ? {
+                  ...clean,
+                  attachments: m.attachments.map((a) => ({
+                    ...a,
+                    dataUrl: a.dataUrl && a.dataUrl.length <= 120_000 ? a.dataUrl : undefined,
+                  })),
+                }
+              : clean
+          }),
+        })),
         activeId: state.activeId,
         prefs: state.prefs,
         gameStats: state.gameStats,
+        memories: state.memories,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return
         if (!state.deviceId) state.deviceId = uid()
-        state.prefs = { ...defaultPreferences, ...state.prefs }
+        state.prefs = {
+          ...defaultPreferences,
+          ...state.prefs,
+          plugins: {
+            ...defaultPreferences.plugins,
+            ...(state.prefs?.plugins || {}),
+          },
+        }
         state.gameStats = {
           chessWins: state.gameStats?.chessWins ?? 0,
           rpsWins: state.gameStats?.rpsWins ?? 0,
           quizWins: state.gameStats?.quizWins ?? 0,
         }
+        state.memories = Array.isArray(state.memories) ? state.memories : []
         if (!state.sessions?.length) {
           const fresh = makeSession()
           state.sessions = [fresh]

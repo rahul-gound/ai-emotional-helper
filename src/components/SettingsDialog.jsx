@@ -1,28 +1,44 @@
 import React from 'react'
-import { Trash2 } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Trash2, X } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore.ts'
+import { OCITA_PLUGINS } from '../../shared/plugins.js'
 import { Modal } from '@/components/Modal.jsx'
+import { SPRING_SNAPPY } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils'
 
 function Segmented({ options, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-xl border border-[hsl(var(--ink))]/[0.08] bg-[hsl(var(--ink))]/[0.03] p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => onChange(option.value)}
-          aria-pressed={value === option.value}
-          className={cn(
-            'flex-1 rounded-lg px-2 py-1.5 text-[0.76rem] font-medium transition-colors duration-200',
-            value === option.value
-              ? 'bg-[hsl(var(--card))] text-ink shadow-soft'
-              : 'text-soft hover:text-ink'
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
+    <div
+      role="group"
+      aria-label={label}
+      className="flex gap-1 rounded-lg border border-[hsl(var(--ink))]/[0.08] bg-[hsl(var(--surface-2))] p-1"
+    >
+      {options.map((option) => {
+        const active = value === option.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            aria-pressed={active}
+            className={cn(
+              'relative h-7 flex-1 rounded-sm px-2.5 text-[0.75rem] font-medium transition-colors duration-150',
+              active ? 'text-ink' : 'text-soft hover:text-ink'
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId={`seg-${label}`}
+                transition={SPRING_SNAPPY}
+                className="absolute inset-0 rounded-sm bg-[hsl(var(--card))] shadow-soft"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10">{option.label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -36,16 +52,16 @@ function Toggle({ checked, onChange, label }) {
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative h-6 w-10 shrink-0 rounded-full border transition-colors duration-300',
+        'relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-150',
         checked
-          ? 'border-[hsl(var(--accent))]/45 bg-[hsl(var(--accent))]/80'
-          : 'border-[hsl(var(--ink))]/15 bg-[hsl(var(--ink))]/[0.08]'
+          ? 'border-[hsl(var(--accent))]/50 bg-[hsl(var(--accent))]'
+          : 'border-[hsl(var(--ink))]/[0.14] bg-[hsl(var(--surface-2))]'
       )}
     >
       <span
         className={cn(
-          'absolute top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-[hsl(var(--card))] shadow transition-all duration-300',
-          checked ? 'left-[19px]' : 'left-[3px]'
+          'block h-4 w-4 rounded-full bg-white shadow-soft transition-transform duration-150',
+          checked ? 'translate-x-[22px]' : 'translate-x-[3px]'
         )}
       />
     </button>
@@ -54,10 +70,10 @@ function Toggle({ checked, onChange, label }) {
 
 function Row({ title, hint, children }) {
   return (
-    <div className="flex items-center justify-between gap-5 py-3">
+    <div className="flex items-center justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <p className="text-[0.84rem] font-medium text-ink">{title}</p>
-        {hint && <p className="mt-0.5 text-[0.72rem] leading-snug text-soft">{hint}</p>}
+        <p className="text-[0.875rem] font-medium text-ink">{title}</p>
+        {hint && <p className="mt-0.5 text-[0.75rem] leading-snug text-soft">{hint}</p>}
       </div>
       {children}
     </div>
@@ -69,6 +85,9 @@ export function SettingsDialog() {
   const setOpen = useAppStore((s) => s.setSettingsOpen)
   const prefs = useAppStore((s) => s.prefs)
   const setPreferences = useAppStore((s) => s.setPreferences)
+  const memories = useAppStore((s) => s.memories)
+  const deleteMemory = useAppStore((s) => s.deleteMemory)
+  const clearMemories = useAppStore((s) => s.clearMemories)
   const clearHistory = useAppStore((s) => s.clearHistory)
   const [confirming, setConfirming] = React.useState(false)
 
@@ -80,29 +99,29 @@ export function SettingsDialog() {
     <Modal
       open={open}
       onOpenChange={setOpen}
-      title="Make this room yours"
-      description="Small changes to how Ocita talks and how this place feels."
+      title="Preferences"
+      description="Adjust reading comfort, pacing, and saved memory."
       className="max-w-xl"
     >
       <div className="divide-y divide-[hsl(var(--ink))]/[0.08]">
-        <Row title="Light" hint="Night is softer for late talks.">
-          <div className="w-[9.5rem]">
+        <Row title="Theme" hint="Switch between Morning (white) and Night (black).">
+          <div className="w-[10rem]">
             <Segmented
               label="Theme"
               value={prefs.theme}
               onChange={(theme) => setPreferences({ theme })}
               options={[
+                { value: 'paper', label: 'Morning' },
                 { value: 'night', label: 'Night' },
-                { value: 'paper', label: 'Daylight' },
               ]}
             />
           </div>
         </Row>
 
-        <Row title="Reading size" hint="Ocita’s words, not the whole app.">
-          <div className="w-[10.5rem]">
+        <Row title="Text size" hint="Applies to conversation messages.">
+          <div className="w-[10rem]">
             <Segmented
-              label="Reading size"
+              label="Text size"
               value={prefs.textSize}
               onChange={(textSize) => setPreferences({ textSize })}
               options={[
@@ -114,10 +133,10 @@ export function SettingsDialog() {
           </div>
         </Row>
 
-        <div className="py-3">
-          <p className="text-[0.84rem] font-medium text-ink">Pace</p>
-          <p className="mt-0.5 text-[0.72rem] text-soft">
-            How much space Ocita leaves between thoughts.
+        <div className="py-3.5">
+          <p className="text-[0.875rem] font-medium text-ink">Pace</p>
+          <p className="mt-0.5 text-[0.75rem] text-soft">
+            How much space Ocita leaves between thoughts
           </p>
           <div className="mt-2.5">
             <Segmented
@@ -133,10 +152,10 @@ export function SettingsDialog() {
           </div>
         </div>
 
-        <div className="py-3">
-          <p className="text-[0.84rem] font-medium text-ink">Reply length</p>
-          <p className="mt-0.5 text-[0.72rem] text-soft">
-            A long reply can feel like a lecture. Choose what helps.
+        <div className="py-3.5">
+          <p className="text-[0.875rem] font-medium text-ink">Reply length</p>
+          <p className="mt-0.5 text-[0.75rem] text-soft">
+            Choose shorter replies when you want less to read
           </p>
           <div className="mt-2.5">
             <Segmented
@@ -152,7 +171,7 @@ export function SettingsDialog() {
           </div>
         </div>
 
-        <Row title="Reduce motion" hint="Stops the drifting light and breathing circle animations.">
+        <Row title="Reduce motion" hint="Disables entrance motion and breathing expansion.">
           <Toggle
             label="Reduce motion"
             checked={prefs.reduceMotion}
@@ -161,14 +180,91 @@ export function SettingsDialog() {
         </Row>
       </div>
 
-      <div className="mt-5 rounded-xl border border-[hsl(var(--ink))]/[0.09] bg-[hsl(var(--background))]/40 p-3.5">
-        <p className="text-[0.78rem] font-medium text-ink">Your notes and privacy</p>
-        <p className="mt-0.5 text-[0.72rem] leading-relaxed text-soft">
-          Chats are stored locally and optionally synced with your anonymous device ID. Clearing
-          removes all saved history.
+      <div className="mt-5 rounded-lg border border-[hsl(var(--ink))]/[0.08] bg-[hsl(var(--surface-2))] p-3.5">
+        <p className="text-[0.8125rem] font-medium text-ink">Plugins &amp; tool harness</p>
+        <p className="mt-0.5 text-[0.75rem] leading-relaxed text-soft">
+          Control how Ocita balances tokens, inline OpenUI cards, Canvas tools, and browser hooks.
+        </p>
+        <div className="mt-2.5 divide-y divide-[hsl(var(--ink))]/[0.07]">
+          {OCITA_PLUGINS.map((plugin) => {
+            const enabled = prefs.plugins?.[plugin.id] !== false
+            return (
+              <div key={plugin.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[0.8125rem] font-medium text-ink">{plugin.name}</p>
+                    <span className="rounded bg-[hsl(var(--ink))]/[0.06] px-1.5 py-0.5 text-[0.6875rem] text-muted-ink">
+                      {plugin.origin}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[0.72rem] leading-snug text-soft">{plugin.summary}</p>
+                </div>
+                <Toggle
+                  label={plugin.name}
+                  checked={enabled}
+                  onChange={(nextVal) =>
+                    setPreferences({
+                      plugins: {
+                        ...prefs.plugins,
+                        [plugin.id]: nextVal,
+                      },
+                    })
+                  }
+                />
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-[hsl(var(--ink))]/[0.08] bg-[hsl(var(--surface-2))] p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[0.8125rem] font-medium text-ink">Saved memory across chats</p>
+          {memories.length > 0 && (
+            <button
+              type="button"
+              onClick={clearMemories}
+              className="text-[0.75rem] text-soft underline-offset-2 hover:text-ink hover:underline"
+            >
+              Forget all
+            </button>
+          )}
+        </div>
+        {memories.length === 0 ? (
+          <p className="mt-1 text-[0.75rem] leading-relaxed text-soft">
+            Nothing saved yet. Details you share like your name or classes appear here so you can
+            review or remove them anytime.
+          </p>
+        ) : (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {memories.map((mem) => (
+              <span
+                key={mem.id}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--ink))]/[0.1] bg-[hsl(var(--card))] px-2.5 py-1 text-[0.75rem] text-ink"
+              >
+                <span className="text-muted-ink">{mem.key.replace(/_/g, ' ')}:</span>
+                <span>{mem.value}</span>
+                <button
+                  type="button"
+                  onClick={() => deleteMemory(mem.id)}
+                  aria-label={`Forget ${mem.key}`}
+                  className="text-muted-ink transition-colors duration-150 hover:text-[hsl(var(--danger))]"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3 rounded-lg border border-[hsl(var(--ink))]/[0.08] bg-[hsl(var(--surface-2))] p-3.5">
+        <p className="text-[0.8125rem] font-medium text-ink">Chat history & privacy</p>
+        <p className="mt-1 text-[0.75rem] leading-relaxed text-soft">
+          Chats are stored locally and synced if you sign in. Clearing deletes all saved threads.
         </p>
         {confirming ? (
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="mt-3 flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -176,32 +272,34 @@ export function SettingsDialog() {
                 setConfirming(false)
                 setOpen(false)
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--danger))] px-3 py-1.5 text-[0.72rem] font-medium text-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[hsl(var(--danger))] px-3 text-[0.75rem] font-medium text-white"
             >
-              <Trash2 className="h-3 w-3" /> Delete everything
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>Delete everything</span>
             </button>
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="rounded-full px-3 py-1.5 text-[0.72rem] text-soft hover:text-ink"
+              className="h-8 rounded-md px-3 text-[0.75rem] text-soft hover:text-ink"
             >
-              Keep it
+              Keep
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--danger))]/25 px-3 py-1.5 text-[0.72rem] font-medium text-[hsl(var(--danger))] transition-colors hover:bg-[hsl(var(--danger))]/[0.08]"
+            className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-[hsl(var(--danger))]/30 px-3 text-[0.75rem] font-medium text-[hsl(var(--danger))] transition-colors duration-150 hover:bg-[hsl(var(--danger))]/10"
           >
-            <Trash2 className="h-3 w-3" /> Clear all chats
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>Clear all chats</span>
           </button>
         )}
       </div>
 
-      <p className="mt-4 text-[0.68rem] leading-relaxed text-soft/75">
-        Ocita is an AI companion, not a therapist or a crisis service. If you are in danger, call your
-        local emergency number. Find free helplines at{' '}
+      <p className="mt-4 text-[0.75rem] leading-relaxed text-muted-ink">
+        Ocita is an AI companion, not a therapist or crisis service. In danger, call local emergency
+        services or browse{' '}
         <a
           href="https://findahelpline.com"
           target="_blank"

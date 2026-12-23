@@ -1,8 +1,9 @@
 import React from 'react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useAppStore } from '@/store/useAppStore.ts'
 import { MOODS } from '@/hooks/useEmotionTheme.ts'
 import { MoodIcon } from '@/components/MoodIcon.jsx'
+import { EASE_OUT, SPRING_SNAPPY } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils'
 
 export function MoodCheckIn({ variant = 'full' }) {
@@ -15,67 +16,67 @@ export function MoodCheckIn({ variant = 'full' }) {
   return (
     <div className={cn(variant === 'compact' && 'w-[19rem]')}>
       <div className="flex items-baseline justify-between gap-4">
-        <p className="text-sm font-medium text-ink">
-          {current ? 'You said it feels' : 'How heavy is it right now?'}
+        <p className="text-[0.8125rem] font-medium text-ink">
+          {current ? 'Current tone' : 'How heavy is it right now'}
         </p>
-        <span className="text-2xs text-soft">optional</span>
+        <span className="text-[0.75rem] text-muted-ink">Optional</span>
       </div>
-      {variant === 'full' && (
-        <p className="mt-1 text-sm text-soft">
-          No right answer. This only shifts the light in the room.
-        </p>
-      )}
 
       <div
-        className={cn(
-          'mt-3 flex flex-wrap gap-1.5',
-          variant === 'full' && 'mt-4 gap-2'
-        )}
+        className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-2"
         role="group"
         aria-label="Choose how you feel"
       >
-        {MOODS.map((mood, index) => {
+        {MOODS.map((mood) => {
           const selected = current === mood.value
           return (
             <motion.button
               key={mood.value}
               type="button"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.03, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => setMood(selected ? null : mood.value)}
               aria-pressed={selected}
               className={cn(
-                'group inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[0.8rem] transition-all duration-200',
+                'relative inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[0.72rem] transition-colors duration-150 sm:h-7 sm:gap-1.5 sm:px-2.5 sm:text-[0.75rem]',
                 selected
-                  ? 'border-[hsl(var(--accent))]/50 bg-[hsl(var(--accent))]/[0.14] text-ink'
-                  : 'border-[hsl(var(--ink))]/10 bg-[hsl(var(--card))]/40 text-soft hover:border-[hsl(var(--ink))]/[0.22] hover:text-ink'
+                  ? 'border-[hsl(var(--accent))]/55 text-ink'
+                  : 'border-transparent bg-[hsl(var(--ink))]/[0.05] text-soft hover:bg-[hsl(var(--ink))]/[0.09] hover:text-ink'
               )}
             >
+              {selected && (
+                <motion.span
+                  layoutId="mood-selected-bg"
+                  transition={SPRING_SNAPPY}
+                  className="absolute inset-0 rounded-full bg-[hsl(var(--accent))]/[0.14]"
+                  aria-hidden="true"
+                />
+              )}
               <MoodIcon
                 name={mood.icon}
                 className={cn(
-                  'h-3.5 w-3.5 transition-transform duration-300',
-                  selected
-                    ? 'text-[hsl(var(--accent))]'
-                    : 'text-soft group-hover:scale-110'
+                  'relative z-10 h-3.5 w-3.5 shrink-0',
+                  selected ? 'text-[hsl(var(--accent))]' : 'text-soft'
                 )}
               />
-              <span>{mood.label}</span>
+              <span className="relative z-10">{mood.label}</span>
             </motion.button>
           )
         })}
       </div>
 
-      {current && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="mt-3 text-sm text-soft"
-        >
-          Noted. I’ll move at that pace.
-        </motion.p>
-      )}
+      <AnimatePresence>
+        {current && (
+          <motion.p
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            className="mt-2 text-[0.75rem] text-soft"
+          >
+            Noted, replies and pacing will stay at that level.
+          </motion.p>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
